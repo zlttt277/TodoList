@@ -3,9 +3,12 @@ package main
 
 //
 import (
+	"context"
+	"log"
 	"strconv"
 
 	"github.com/gin-gonic/gin"
+	"github.com/jackc/pgx/v5/pgxpool"
 )
 
 // 格式
@@ -13,6 +16,8 @@ type Todo struct {
 	ID   int    `json:"id"`
 	Text string `json:"text"`
 }
+
+var db *pgxpool.Pool
 
 // 假的数据库
 var todos = []Todo{
@@ -23,6 +28,18 @@ var nextID = 3
 
 // 整个程序的启动开关
 func main() {
+	var err error
+	db, err = pgxpool.New(context.Background(), "postgres://postgres:123456@localhost:5432/todo")
+	if err != nil {
+		log.Fatal("创建连接池失败：", err)
+	}
+
+	err = db.Ping(context.Background())
+	if err != nil {
+		log.Fatal("连不上数据库：", err)
+	}
+	log.Println("数据库连接成功！")
+
 	//雇佣一个叫r的服务员
 	r := gin.Default()
 
@@ -45,7 +62,20 @@ func main() {
 
 	//定义接口（给服务员发菜单）
 	r.GET("/todos", func(c *gin.Context) {
-		c.JSON(200, todos)
+		rows, err := db.Query(context.Background(), "SELECT id, text FROM todos ORDER BY id")
+		if err != nil {
+			c.JSON(500, gin.H{"error": err.Error()})
+			return
+		}
+		defer rows.Close()
+
+		list := []Todo{}
+		for rows.Next() {
+			var t Todo
+			rows.Scan(&t.ID, &t.Text)
+			list = append(list, t)
+		}
+		c.JSON(200, list)
 	})
 
 	// 告诉r如果前端用POST方式带新数据来找/todos这个路径就执行
@@ -58,13 +88,14 @@ func main() {
 		//把前端的json数据拆开加入newTodo
 		c.ShouldBindJSON(&newTodo)
 
-		//编号
-		newTodo.ID = nextID
-		nextID++
-
-		//把这个newTodo加到todos数组里
-		todos = append(todos, newTodo)
-
+		err := db.QueryRow(context.Background(),
+			"INSERT INTO todos (text) VALUES ($1) RETURNING id",
+			newTodo.Text,
+		).Scan(&newTodo.ID)
+		if err != nil {
+			c.JSON(500, gin.H{"error": err.Error()})
+			return
+		}
 		//告诉前端
 		c.JSON(200, newTodo)
 	})
@@ -76,14 +107,19 @@ func main() {
 		//用strconv工具把文字3变成数字3 存进数组里
 		id, _ := strconv.Atoi(idStr)
 
-		//去数组里找这个id
-		for i, t := range todos {
-			if t.ID == id {
-				todos = append(todos[:i], todos[i+1:]...)
-				c.JSON(200, gin.H{"message": "删除成功"})
-				return
-			}
+		result, err := db.Exec(context.Background(),
+			"DELETE FROM todos WHERE id = $1",
+			id,
+		)
+		if err != nil {
+			c.JSON(500, gin.H{"error": err.Error()})
+			return
 		}
+		if result.RowsAffected() == 0 {
+			c.JSON(404, gin.H{"message": "找不到这条待办"})
+			return
+		}
+		c.JSON(200, gin.H{"message": "删除成功"})
 	})
 
 	//修改接口

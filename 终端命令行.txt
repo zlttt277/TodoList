@@ -1,0 +1,22 @@
+进入数据库
+在终端输入：docker exec -it todo-pg psql -U postgres -d todo
+
+成功的话 显示：todo=#
+
+输入：\dt
+表示列出所有的表
+
+如果没有建表 输入：
+CREATE TABLE todos (
+    id SERIAL PRIMARY KEY,
+    text TEXT NOT NULL
+);
+
+如果已经建好了
+查看：SELECT * FROM todos;
+插入：INSERT INTO todos (text) VALUES ('学习 Go');
+修改：UPDATE todos SET text = '学习Gin框架' WHERE id = 2;
+删除：DELETE FROM todos WHERE id = 1;
+
+退出数据库
+\q
