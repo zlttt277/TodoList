@@ -4,10 +4,10 @@ const list = document.querySelector('#todo-list');
 
 let todos = [];
 
-addBtn.addEventListener('click',function() {
-    let text = input.value;
+function addTodo() {
+    let text = input.value.trim();
+    if (!text) return;
 
-    //todos.push(text);
     fetch('http://localhost:8080/todos', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -19,9 +19,14 @@ addBtn.addEventListener('click',function() {
         render();
     });
     input.value = '';
+}
 
-    //console.log('现在的数组是：',todos);
-    
+addBtn.addEventListener('click',addTodo);
+
+input.addEventListener('keyup', function(e) {
+    if (e.key === 'Enter') {
+        addTodo();
+    }
 })
 
 function render() {

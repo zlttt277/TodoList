@@ -123,7 +123,7 @@ func main() {
 	})
 
 	//修改接口
-	r.PUT("todos/:id", func(c *gin.Context) {
+	r.PUT("/todos/:id", func(c *gin.Context) {
 		idStr := c.Param("id")
 		id, _ := strconv.Atoi(idStr)
 

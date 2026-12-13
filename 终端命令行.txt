@@ -1,3 +1,6 @@
+打开Docker Desktop
+点击Action
+
 进入数据库
 在终端输入：docker exec -it todo-pg psql -U postgres -d todo
 
